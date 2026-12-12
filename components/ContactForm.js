@@ -5,44 +5,37 @@ import { useRouter } from 'next/router'
 function Contact() {
   const [showResult, setShowResult] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [failed, setFailed] = useState(false)
   const { locale } = useRouter()
   const t = lang[locale]
 
   const sentMessage = async (event) => {
     event.preventDefault()
+    if (submitting) return
+    const fields = new FormData(event.currentTarget)
     setSubmitting(true)
-    // setTimeout(() => {
-    //   setSubmitting(false)
-    //   setShowResult(true)
-    // }, 3000)
-
-    const tgUrl = '/api/sendtotg'
-    const res = await fetch(tgUrl, {
-      body: JSON.stringify({
-        name: event.target.name.value,
-        mail: event.target.mail.value,
-        message: event.target.message.value
-      }),
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      method: 'POST'
-    })
-    // await res.json()
-    const result = await res.json()
-    const status = result.status
-    console.log('status:', status)
-    if (status === 'Success') {
+    setFailed(false)
+    try {
+      const response = await fetch('/api/sendtotg', {
+        body: JSON.stringify(Object.fromEntries(fields)),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST'
+      })
+      if (response.ok && (await response.json()).status === 'Success') {
+        setShowResult(true)
+      } else {
+        setFailed(true)
+      }
+    } catch {
+      setFailed(true)
+    } finally {
       setSubmitting(false)
-      setShowResult(true)
-    } else {
-      alert(t.CONTACT.FAILED_MESSAGE)
     }
   }
   return (
     <>
       {showResult ? (
-        <div>
+        <div role='status'>
           <p className='max-w-screen-md font-bold md:text-lg text-center mx-auto'>
             {t.CONTACT.SUCCESS_MESSAGE}
           </p>
@@ -51,11 +44,16 @@ function Contact() {
         <form
           className='max-w-screen-md grid sm:grid-cols-2 gap-4 mx-auto'
           onSubmit={sentMessage}
+          aria-busy={submitting}
         >
+          <input hidden name='website' tabIndex={-1} autoComplete='off' />
+          {failed && <p role='alert' className='sm:col-span-2'>{t.CONTACT.FAILED_MESSAGE}</p>}
           <div>
             <input
               name='name'
               id='name'
+              aria-label={t.CONTACT.FORM_USERNAME}
+              maxLength={100}
               type='text'
               required
               placeholder={t.CONTACT.FORM_USERNAME}
@@ -64,8 +62,10 @@ function Contact() {
           </div>
           <div>
             <input
-              name='email'
+              name='mail'
               id='mail'
+              aria-label={t.CONTACT.FORM_EMAIL}
+              maxLength={254}
               type='text'
               required
               placeholder={t.CONTACT.FORM_EMAIL}
@@ -77,7 +77,8 @@ function Contact() {
             <textarea
               name='message'
               id='message'
-              type='text'
+              aria-label={t.CONTACT.FORM_CONTENT}
+              maxLength={3500}
               required
               placeholder={t.CONTACT.FORM_CONTENT}
               className='h-64 block w-full bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-lg py-3 px-4 leading-tight focus:outline-none focus:bg-white dark:focus:bg-gray-600'
@@ -88,6 +89,7 @@ function Contact() {
             {submitting ? (
               <button
                 disabled
+                aria-label={t.CONTACT.SEND_BUTTON}
                 className='cursor-not-allowed inline-block bg-gray-300 dark:bg-gray-600 text-center rounded-lg outline-none transition duration-100 px-8 py-3'
               >
                 <svg

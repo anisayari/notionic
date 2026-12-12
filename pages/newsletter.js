@@ -10,13 +10,7 @@ export async function getStaticProps() {
   const heros = await getAllPosts({ onlyHidden: true })
   const hero = heros.find((t) => t.slug === 'newsletter')
 
-  let blockMap
-  try {
-    blockMap = await getPostBlocks(hero.id)
-  } catch (err) {
-    console.error(err)
-    // return { props: { post: null, blockMap: null } }
-  }
+  const blockMap = hero ? await getPostBlocks(hero.id) : null
 
   return {
     props: {
@@ -30,7 +24,7 @@ export async function getStaticProps() {
 const newsletter = ({ posts, blockMap }) => {
   return (
     <Container title={BLOG.newsletter} description={BLOG.description}>
-      <NewsletterHero blockMap={blockMap} />
+      {blockMap && <NewsletterHero blockMap={blockMap} />}
       {posts.map((post) => (
         <BlogPost key={post.id} post={post} />
       ))}

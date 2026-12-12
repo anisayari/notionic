@@ -20,12 +20,7 @@ module.exports = {
     localeDetection: false
   },
   images: {
-    domains: [
-      'api.craft.do',
-      'www.notion.so',
-      'images.unsplash.com',
-      's3.us-west-2.amazonaws.com'
-    ]
+    domains: require('./lib/notion/imageSource').domains
   },
   async headers() {
     return [
@@ -55,8 +50,8 @@ module.exports = {
         destination: '/api/htmlrewrite?pathname=:pathname&slug=/x/:slug*'
       },
       {
-        source: '/api/:slug*',
-        destination: 'https://www.craft.do/api/:slug*'
+        source: '/api/share/:slug*',
+        destination: '/api/apirewrite?url=share/:slug*'
       },
       {
         source: '/share/static/js/:slug*',

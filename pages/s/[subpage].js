@@ -1,19 +1,12 @@
 import BLOG from '@/blog.config'
 import Layout from '@/layouts/layout'
 import { getAllPosts, getPostBlocks } from '@/lib/notion'
-import { useRouter } from 'next/router'
 
-import { getAllPagesInSpace, getPageBreadcrumbs, idToUuid } from 'notion-utils'
-import { defaultMapPageUrl } from 'react-notion-x'
-
-import Loading from '@/components/Loading'
+import { idToUuid } from 'notion-utils'
+import { validPageId, publishedParent } from '@/lib/notion/publication'
 import NotFound from '@/components/NotFound'
 
 const Post = ({ post, blockMap }) => {
-  const router = useRouter()
-  if (router.isFallback) {
-    return <Loading notionSlug={router.asPath.split('/')[2]} />
-  }
   if (!post) {
     return <NotFound statusCode={404} />
   }
@@ -23,84 +16,24 @@ const Post = ({ post, blockMap }) => {
 }
 
 export async function getStaticPaths() {
-  const mapPageUrl = defaultMapPageUrl(BLOG.notionPageId)
-
-  const pages = await getAllPagesInSpace(
-    BLOG.notionPageId,
-    BLOG.notionSpacesId,
-    getPostBlocks,
-    {
-      traverseCollections: false
-    }
-  )
-
-  const subpageIds = Object.keys(pages)
-    .map((pageId) => '/s' + mapPageUrl(pageId))
-    .filter((path) => path && path !== '/s/')
-
-  // Remove post id
-  const posts = await getAllPosts({ onlyNewsletter: false })
-  const postIds = Object.values(posts).map(
-    (postId) => '/s' + mapPageUrl(postId.id)
-  )
-  const noPostsIds = subpageIds
-    .concat(postIds)
-    .filter((v) => !subpageIds.includes(v) || !postIds.includes(v))
-
-  const heros = await getAllPosts({ onlyHidden: true })
-  const heroIds = Object.values(heros).map(
-    (heroId) => '/s' + mapPageUrl(heroId.id)
-  )
-  const paths = noPostsIds
-    .concat(heroIds)
-    .filter((v) => !noPostsIds.includes(v) || !heroIds.includes(v))
-
-  return {
-    paths,
-    fallback: true
-  }
-  // return {
-  //   paths: [],
-  //   fallback: true
-  // }
+  // Resolve only requested subpages. Avoid crawling a private workspace.
+  return { paths: [], fallback: 'blocking' }
 }
 
 export async function getStaticProps({ params: { subpage } }) {
+  const missing = { notFound: true, revalidate: 60 }
+  if (!validPageId(subpage)) return missing
+  const id = idToUuid(subpage)
   const posts = await getAllPosts({ onlyNewsletter: false })
-
-  let blockMap, post
+  let blockMap
   try {
-    blockMap = await getPostBlocks(subpage)
-    const id = idToUuid(subpage)
-
-    const breadcrumbs = getPageBreadcrumbs(blockMap, id)
-    post = posts.find((t) => t.id === breadcrumbs[0].block.id)
-    // console.log(breadcrumbs, post)
-  } catch (err) {
-    console.error(err)
-    return { props: { post: null, blockMap: null } }
+    blockMap = await getPostBlocks(id, false)
+  } catch {
+    return missing
   }
-
-  const NOTION_SPACES_ID = BLOG.notionSpacesId
-  const pageAllowed = (page) => {
-    // When page block space_id = NOTION_SPACES_ID
-    let allowed = true
-    Object.values(page.block).forEach((block) => {
-      if (!allowed && block.value && block.value.space_id) {
-        allowed = NOTION_SPACES_ID.includes(block.value.space_id)
-      }
-    })
-    return allowed
-  }
-
-  if (!pageAllowed(blockMap)) {
-    return { props: { post: null, blockMap: null } }
-  } else {
-    return {
-      props: { post, blockMap },
-      revalidate: 1
-    }
-  }
+  const post = publishedParent(id, blockMap, posts, BLOG.notionSpacesId)
+  if (!post) return missing
+  return { props: { post, blockMap }, revalidate: 1 }
 }
 
 export default Post

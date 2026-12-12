@@ -1,15 +1,13 @@
-import { getBlocksMaps } from '@/lib/getBlocksMaps'
+const { getBlocksMaps } = require('../../lib/getBlocksMaps')
+const { craftData, craftUrl, readOnly } = require('../../lib/craft')
 
-module.exports = async (req, res) => {
-  let { url } = req.query
-  const { siteConfigObj } = await getBlocksMaps()
-
-  if (req.query && req.query.url) {
-    url = req.query.url
-  }
-
-  const response = await fetch(url)
-  const originResText = await response.text()
+module.exports = readOnly(async (req, res) => {
+  const url = craftUrl(req.query.url, 'js')
+  if (!url) return res.status(400).send('Invalid Craft script')
+  const [{ siteConfigObj }, originResText] = await Promise.all([
+    getBlocksMaps(),
+    craftData(url, 'js')
+  ])
   const removeCraftText = originResText
     .replace('"https://www.craft.do"', '"/"') // Replace logo url
     .replace('?utm_source=CraftShare', '') // Replace logo url
@@ -34,4 +32,4 @@ module.exports = async (req, res) => {
   // .replace('window.history.pushState({lukiNavIndex:c.length-1},w.breadcrumb,e.deepLinkUrl)', '""')
   res.setHeader('Content-Type', 'text/javascript; charset=utf-8')
   res.send(modifyResText)
-}
+})

@@ -1,86 +1,63 @@
-import { getBlocksMaps } from '@/lib/getBlocksMaps'
+const { getBlocksMaps } = require('../../lib/getBlocksMaps')
+const { craftData, craftUrl, escape, readOnly, safeLink } = require('../../lib/craft')
 
-async function getBlockItem(path) {
-  const { pagesJson, siteConfigObj } = await getBlocksMaps()
-
-  for (let i = 0; i < pagesJson.length; i++) {
-    const blockItem = pagesJson[i]
-    if (path === blockItem.slug) {
-      return { blockItem, siteConfigObj }
-    }
-  }
-  return { blockItem: null, siteConfigObj }
-}
-
-module.exports = async (req, res) => {
-  // const { pathname, slug } = req.query
+module.exports = readOnly(async (req, res) => {
   const { pathname } = req.query
-  let realPath
-  if (pathname.includes('/b/')) {
-    realPath = pathname.split('/b/')[0]
-  } else if (pathname.includes('/x/')) {
-    realPath = pathname.split('/x/')[0]
-  } else {
-    realPath = pathname
+  if (typeof pathname !== 'string' || !pathname || pathname.length > 512) {
+    return res.status(400).send('Invalid note path')
   }
-  // console.log('realPath: ', realPath)
-  // console.log('slug: ', slug)
-
-  const { blockItem, siteConfigObj } = await getBlockItem(realPath)
-  if (blockItem === null) {
-    res.statusCode = 404
-    res.end(
-      'Notes Not Found, Make sure you have the correct pathname and check your Craft.do setting page.'
-    )
-    return
-  }
-  const craftUrl = blockItem.url
-  // console.log('htmlrewrite craftUrl: ', craftUrl)
+  const [slug] = pathname.split(/\/(?:b|x)\//)
+  const { pagesJson, siteConfigObj } = await getBlocksMaps()
+  const blockItem = pagesJson.find((page) => page.slug === slug)
+  if (!blockItem) return res.status(404).send('Note not found')
+  const url = craftUrl(blockItem.url, 'page')
+  if (!url) return res.status(502).send('Invalid note address')
+  const text = (key) => escape(siteConfigObj[key])
+  const link = (key) => safeLink(siteConfigObj[key])
 
   const bodyStr = `
   <div class="navigation">
     <input type="checkbox" class="navigation__checkbox" id="nav-toggle" />
     <label for="nav-toggle" class="navigation__button">
       <a aria-label="toggle navigation menu" class="navigation__logo">
-        <img alt="logo" class="logo" src="${siteConfigObj['Site Logo']}" />
+        <img alt="logo" class="logo" src="${link('Site Logo')}" />
       </a>
     </label>
     <div class="navigation__background"></div>
 
-    <p class="navigation__title">${siteConfigObj['Site Name']}</p>
+    <p class="navigation__title">${text('Site Name')}</p>
 
     <nav class="navigation__nav" role="navigation">
       <ul class="navigation__list">
         <li class="navigation__item">
-          <a href="/" class="navigation__link">${siteConfigObj['Home Menu Text']}</a>
+          <a href="/" class="navigation__link">${text('Home Menu Text')}</a>
         </li>
         <li class="navigation__item">
-          <a href="/notes" class="navigation__link">${siteConfigObj['Archive Menu Text']}</a>
+          <a href="/notes" class="navigation__link">${text('Archive Menu Text')}</a>
         </li>
         <li class="navigation__item">
-          <a href="/about" target="_blank" class="navigation__link">${siteConfigObj['About Menu Text']}</a>
+          <a href="/about" target="_blank" class="navigation__link">${text('About Menu Text')}</a>
         </li>
       </ul>
-      <p class="footer">${siteConfigObj['Footer Text']}</p>
+      <p class="footer">${text('Footer Text')}</p>
     </nav>
 
     <div class="navigation__icon">
-      <a target="_blank" href=${siteConfigObj['First Social Link']}>
-        <img alt="Telegram" src="${siteConfigObj['First Social Icon']}" />
+      <a target="_blank" href="${link('First Social Link')}" rel="noopener noreferrer">
+        <img alt="Telegram" src="${link('First Social Icon')}" />
       </a>
-      <a target="_blank" href=${siteConfigObj['Second Social Link']}>
-        <img alt="Twitter" src="${siteConfigObj['Second Social Icon']}" />
+      <a target="_blank" href="${link('Second Social Link')}" rel="noopener noreferrer">
+        <img alt="Twitter" src="${link('Second Social Icon')}" />
       </a>
-      <a target="_blank" href=${siteConfigObj['Third Social Link']}>
-        <img alt="Giithub" src="${siteConfigObj['Third Social Icon']}" />
+      <a target="_blank" href="${link('Third Social Link')}" rel="noopener noreferrer">
+        <img alt="GitHub" src="${link('Third Social Icon')}" />
       </a>
     </div>
 
   </div>
   `
 
-  const response = await fetch(craftUrl)
-  const originResText = await response.text()
+  const originResText = await craftData(url, 'page')
   const modifyResText = originResText
     .replace('<meta name="robots" content="noindex">', '')
     .replace(
@@ -104,11 +81,11 @@ module.exports = async (req, res) => {
       ''
     )
     .replace('</head><body', headStr + '</head><body')
-    .replace('</body></html>', bodyStr + '</body></html>')
+    .replace('</body></html>', () => bodyStr + '</body></html>')
 
   res.setHeader('Content-Type', 'text/html; charset=utf-8')
   res.send(modifyResText)
-}
+})
 
 const headStr = `
   <style>
