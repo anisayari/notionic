@@ -3,10 +3,11 @@ import BlogPost from '@/components/BlogPost'
 import NewsletterHero from '@/components/Hero/Newsletter'
 import { getIndexPosts, getPostBlocks } from '@/lib/notion'
 import BLOG from '@/blog.config'
+import { publicationBlocks } from '@/lib/notion/publication'
 
 export async function getStaticProps() {
   const { posts, hero } = await getIndexPosts({ onlyNewsletter: true }, 'newsletter')
-  const blockMap = hero ? await getPostBlocks(hero.id) : null
+  const blockMap = hero ? await publicationBlocks(hero.id, getPostBlocks) : null
 
   return {
     props: {

@@ -4,10 +4,11 @@ import Hero from '@/components/Hero/Home'
 import Pagination from '@/components/Pagination'
 import { getIndexPosts, getPostBlocks } from '@/lib/notion'
 import BLOG from '@/blog.config'
+import { publicationBlocks } from '@/lib/notion/publication'
 
 export async function getStaticProps() {
   const { posts, hero } = await getIndexPosts({ onlyPost: true }, 'index')
-  const blockMap = hero ? await getPostBlocks(hero.id) : null
+  const blockMap = hero ? await publicationBlocks(hero.id, getPostBlocks) : null
 
   const postsToShow = posts.slice(0, BLOG.postsPerPage)
   const totalPosts = posts.length

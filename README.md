@@ -52,6 +52,8 @@ The MIT License.
 Run `npm test` with Node.js 22 or newer. The test suite uses synthetic Notion records and mocked HTTP responses. It runs without a local Notion database or a Telegram bot.
 
 - The contact form uses the server environment variables `TELEGRAM_TOKEN` and `TELEGRAM_CHAT_ID`. Leave both unset to disable delivery. Keep them out of client configuration. The contact field accepts an email address or another reply address.
+- Use a single `Published` value in the `status` column (Select or Status). A second state such as `Draft` keeps the row private. Any `Hidden` type is excluded from ordinary listings.
+- The blog follows the configured database's collection pointer. Only `title`, `slug`, `summary`, `status`, `type`, `tags` and `date` are read from its columns. Page IDs always come from Notion. Article bodies and their linked content are still public, so keep private notes out of the body.
 - Publication uses the Notion start date, start time and IANA time zone, or the explicit offset in an ISO timestamp. A missing time means midnight. A missing zone means UTC. Invalid dates and nonexistent local times stay unpublished. Missing articles return a 404 eligible for regeneration after 60 seconds. A temporary content outage aborts regeneration so Next.js can keep the last successful page.
 - Set `NOTION_SPACES_ID` to a comma-separated list of allowed workspace IDs to restrict subpages. A subpage must lead back to a published article in the Notion database. Pages with missing ancestry are withheld.
 - Craft notes use public `https://www.craft.do/s/…` links and the two configuration tables. The API routes serve public shares and Craft JavaScript bundles only. Redirects and mismatched response types fail closed.

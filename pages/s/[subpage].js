@@ -3,7 +3,7 @@ import Layout from '@/layouts/layout'
 import { getAllPosts, getPostBlocks } from '@/lib/notion'
 
 import { idToUuid } from 'notion-utils'
-import { validPageId, publishedParent } from '@/lib/notion/publication'
+import { validPageId, subpageProps } from '@/lib/notion/publication'
 import NotFound from '@/components/NotFound'
 
 const Post = ({ post, blockMap }) => {
@@ -25,15 +25,7 @@ export async function getStaticProps({ params: { subpage } }) {
   if (!validPageId(subpage)) return missing
   const id = idToUuid(subpage)
   const posts = await getAllPosts({ onlyNewsletter: false })
-  let blockMap
-  try {
-    blockMap = await getPostBlocks(id, false)
-  } catch {
-    return missing
-  }
-  const post = publishedParent(id, blockMap, posts, BLOG.notionSpacesId)
-  if (!post) return missing
-  return { props: { post, blockMap }, revalidate: 1 }
+  return subpageProps(id, posts, getPostBlocks, BLOG.notionSpacesId)
 }
 
 export default Post
