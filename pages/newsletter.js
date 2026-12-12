@@ -1,15 +1,11 @@
 import Container from '@/components/Container'
 import BlogPost from '@/components/BlogPost'
 import NewsletterHero from '@/components/Hero/Newsletter'
-import { getAllPosts, getPostBlocks } from '@/lib/notion'
+import { getIndexPosts, getPostBlocks } from '@/lib/notion'
 import BLOG from '@/blog.config'
 
 export async function getStaticProps() {
-  const posts = await getAllPosts({ onlyNewsletter: true })
-
-  const heros = await getAllPosts({ onlyHidden: true })
-  const hero = heros.find((t) => t.slug === 'newsletter')
-
+  const { posts, hero } = await getIndexPosts({ onlyNewsletter: true }, 'newsletter')
   const blockMap = hero ? await getPostBlocks(hero.id) : null
 
   return {

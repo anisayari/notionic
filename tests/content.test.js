@@ -117,6 +117,9 @@ test('subpages require a published ancestor and a matching workspace', () => {
   assert.equal(publishedParent('child', map, posts, 'room1,room2'), posts[0])
   assert.equal(publishedParent('child', map, posts, 'room12'), null)
   assert.equal(publishedParent('child', map, [], 'room1'), null)
+  map.block.section.value.alive = false
+  assert.equal(publishedParent('child', map, posts, 'room1'), null)
+  map.block.section.value.alive = true
   map.block.section.value.parent_id = 'child'
   assert.equal(publishedParent('child', map, posts), null)
   map.block.section.value.parent_id = 'public'
@@ -125,11 +128,11 @@ test('subpages require a published ancestor and a matching workspace', () => {
 })
 
 test('publishing cutoff refreshes without restarting and remains consistent across pages', () => {
-  const post = { title: 'Tea', slug: 'tea', type: ['Post'], date: { start_date: '2030-07-11T09:00:00' }, status: ['Published'] }
+  const post = { title: 'Tea', slug: 'tea', type: ['Post'], date: { start_date: '2030-07-11T09:00:00Z' }, status: ['Published'] }
   const posts = [post, { ...post, type: ['Newsletter'] }, { ...post, status: ['Draft'] }, { ...post, type: ['Hidden'] }]
   const onlyPost = true
-  assert.deepEqual(filterPublishedPosts({ posts, onlyPost, now: new Date(2030, 6, 10) }), [])
-  assert.deepEqual(filterPublishedPosts({ posts, onlyPost, now: new Date(2030, 6, 11) }), [post])
+  assert.deepEqual(filterPublishedPosts({ posts, onlyPost, now: new Date('2030-07-10T09:00:00Z') }), [])
+  assert.deepEqual(filterPublishedPosts({ posts, onlyPost, now: new Date('2030-07-11T09:00:00Z') }), [post])
   assert.deepEqual(postPage([1, 2, 3], '2', 2), { page: 2, postsToShow: [3], showNext: false })
   for (const page of ['0', '1', '02', '2.5', '3', 'NaN']) assert.equal(postPage([1, 2, 3], page, 2), null)
 })
